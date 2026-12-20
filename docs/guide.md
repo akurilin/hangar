@@ -75,9 +75,12 @@ A project ID comes from its canonical directory. The dashboard reads the user's 
 ## Check changes
 
 ```sh
-uv run pytest -q
 uv run ruff check
 uv run ruff format --check
 ```
 
-The tests use disposable projects and real jobs in the current macOS GUI session. They load a temporary login plist directly rather than logging you out.
+The [End-to-end workflow](../.github/workflows/e2e.yml) runs on a fresh
+GitHub-hosted Mac after a push to `main` or from **Actions → End-to-end →
+Run workflow**. Local pytest runs skip both scenarios. The browser tests
+use temporary projects to launch and stop an enrolled app and to stop a
+server started outside Hangar.
