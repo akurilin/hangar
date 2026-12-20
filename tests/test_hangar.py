@@ -24,7 +24,7 @@ pytestmark = pytest.mark.skipif(
 
 APP_NAME = "Field Notes"
 APP_HEADING = "Kyoto, April"
-SERVER = [sys.executable, "-m", "http.server", "--bind", LOOPBACK]
+SERVER = [sys.executable, "-u", "-m", "http.server", "--bind", LOOPBACK]
 # Allow time for the dashboard to poll and macOS to start or stop the server.
 WAIT_SECONDS = 15
 WAIT_MS = WAIT_SECONDS * 1000
@@ -83,9 +83,10 @@ def test_discover_enroll_open_and_stop(dashboard):
 
 def test_stop_app_started_in_terminal(dashboard):
     page, project, _ = dashboard
-    # Let the server choose a port, just as an unenrolled project can.
-    with subprocess.Popen([*SERVER, "0"], cwd=project, stderr=subprocess.DEVNULL) as process:
+    # Visit Hangar after the terminal server announces its listening port.
+    with subprocess.Popen([*SERVER, "0"], cwd=project, stdout=subprocess.PIPE) as process:
         try:
+            assert process.stdout.readline(), "The sample server exited before startup"
             page.goto("/")
             expect(page.get_by_role("heading", name=APP_NAME)).to_be_visible(timeout=WAIT_MS)
             page.get_by_role("button", name="Stop").click()
