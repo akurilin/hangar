@@ -1,0 +1,85 @@
+# Hangar
+
+Open [localhost:7474](http://localhost:7474) to find, start and stop web apps on your Mac. Hangar reads projects from `~/code`. Each enrolled app runs under its own macOS LaunchAgent, independent of the dashboard.
+
+## Run
+
+Install [uv](https://docs.astral.sh/uv/) and run these commands from this checkout.
+
+```sh
+uv sync
+uv run hangar install
+uv run hangar open
+```
+
+Install starts the dashboard and registers it for future logins. Repeat it after a dashboard update. To choose another port, use the same `--port` argument for `install` and `open`. For foreground development, use `uv run hangar serve` instead of installing. Run a single dashboard for your library.
+
+## Use the grid
+
+- **Library** includes enrolled projects and reachable web servers whose working directories identify them under `~/code`. Use **/** to search by name, folder or port.
+- **Click a thumbnail** to open a running app, or start an offline app and navigate there when ready. **Start** keeps the grid open. **Stop** unloads that app's job. A grayed-out thumbnail is the last cached screenshot.
+- **Start at login** on a card controls the next login. It has no effect on the current process. A stopped app stays stopped until explicitly started or the next enabled login.
+- **External** means the process was launched elsewhere. Stop it at its source before starting it through Hangar. Existing KeepAlive jobs remain under their original manager. Do not enable two login jobs for the same server.
+- **•••** opens the app details, command, log tail and removal control. Removal forgets enrollment and removes the app's login job. The project and manifest stay in place.
+- **Discover** is a read-only list of possible web projects in `~/code`. A visible tab checks the catalog and local servers every five seconds, more frequently during startup. Hidden tabs pause and catch up when visible. Scanning never executes a project.
+
+## Enroll an app with a coding agent
+
+Ask your coding agent to enroll the project in Hangar. The agent should check the launch script and available port, create or review `hangar.toml` in the project, then run the following command with the project directory as its argument.
+
+```sh
+uv run --project ~/code/hangar hangar enroll ~/code/my-app
+```
+
+The CLI submits the existing manifest to the running dashboard. It also works for nested projects. A new card appears automatically with Start at login off. If the approved arguments or port change, stop the app and repeat enrollment after reviewing the changes. A name change alone appears automatically. For a custom dashboard port, append `--port` and its value.
+
+Example for Vite with dependencies already installed:
+
+```toml
+[app]
+name = "Demo"
+
+[server]
+start = ["node_modules/.bin/vite", "--host", "127.0.0.1", "--port", "{port}", "--strictPort"]
+port = 5173
+health = "/"
+```
+
+Choose a distinct fixed port per project. Hangar exports `PORT` and substitutes `{port}` in each argument. Programs that ignore both need their own flag or wrapper. Use a foreground process, no shell expansion, no automatic browser launch and a loopback bind. Choose an HTTP health path returning a success or redirect. The default is `/`. Install dependencies and start any shared infrastructure separately.
+
+Commands run as your user with the project as working directory. The launch environment includes `~/.local/bin`, Homebrew, `/usr/local/bin` and system tools. Use project-specific executables for virtual environments or version managers. A terminal profile is not loaded. macOS can restrict background access to Documents or Desktop.
+
+Only enroll trusted code. A launch checks the declared arguments and port against approval, but the scripts those commands run can change. The dashboard binds to loopback. App links go to their own local addresses. Chrome previews use an isolated temporary profile, so authenticated apps may show their sign-in page. Hangar caches each screenshot locally and updates it when it sees a new server process. A browser is optional for capture and missing images use initials.
+
+## How it works
+
+```text
+Browser ──► Hangar dashboard ──► launchctl ──► macOS per-user jobs
+  │               │                             ├─ app A
+  │               ├─ project manifests          └─ app B
+  │               └─ local enrollment state
+  └──── Open ────────────────────────────────► app's own URL
+```
+
+A project ID comes from its canonical directory. The dashboard reads the user's job list and checks TCP ownership and HTTP readiness. It never stops an app by port. Each app's job checks the manifest and then replaces its launcher process with the approved command. Jobs run once when loaded. Only the dashboard uses KeepAlive.
+
+| Location | Purpose |
+| --- | --- |
+| `~/Library/Application Support/Hangar/state.json` | Enrolled paths, approved arguments and ports |
+| `~/Library/Application Support/Hangar/agents/` | Job definitions for manual starts |
+| `~/Library/Application Support/Hangar/thumbnails/` | Local screenshots, possibly containing private data |
+| `~/Library/LaunchAgents/local.hangar.app.<id>.plist` | Created or removed by Start at login |
+| `~/Library/LaunchAgents/local.hangar.dashboard.plist` | Dashboard login job |
+| `~/Library/Logs/Hangar/` | Dashboard and per-app logs |
+
+**Uninstall.** To remove everything that runs, first turn off login and stop each managed app. Then run `uv run hangar uninstall`. That command removes only the dashboard job. Installed app jobs reference this checkout and its Python environment, so disable them before moving or deleting it. Local data and logs are retained.
+
+## Check changes
+
+```sh
+uv run pytest -q
+uv run ruff check
+uv run ruff format --check
+```
+
+The tests use disposable projects and real jobs in the current macOS GUI session. They load a temporary login plist directly rather than logging you out.

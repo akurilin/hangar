@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Hangar · Local apps</title>
+    <link rel="icon" href="/static/mark.svg" />
+    <link rel="stylesheet" href="/static/style.css" />
+    <script defer src="/static/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap mast">
+        <a class="brand" href="/"
+          ><img src="/static/mark.svg" width="36" height="36" alt="" />Hangar</a
+        >
+        <nav>
+          <button data-tab="library" aria-pressed="true">Library <span id="total"></span></button>
+          <button data-tab="discover" aria-pressed="false">
+            Discover <span id="found"></span>
+          </button>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="toolbar">
+        <div>
+          <h1>My apps</h1>
+          <p id="summary"></p>
+        </div>
+        <label class="search">
+          <svg viewBox="0 0 24 24">
+            <circle cx="10" cy="10" r="6.5" />
+            <path d="m15 15 6 6" />
+          </svg>
+          <input
+            type="search"
+            aria-label="Search apps"
+            placeholder="Search apps or ports"
+            autocomplete="off"
+          />
+          <kbd>/</kbd>
+        </label>
+      </div>
+      <section id="grid" aria-label="Applications">{% include 'cards.html' %}</section>
+      <div id="empty" hidden>
+        <h2></h2>
+        <p></p>
+      </div>
+    </main>
+    <dialog id="details">
+      <div class="row">
+        <h2 id="name"></h2>
+        <button class="close icon" aria-label="Close">×</button>
+      </div>
+      <code id="location"></code>
+      <p id="note"></p>
+      <code id="command"></code>
+      <div class="options">
+        <button data-do="log">Show log</button>
+      </div>
+      <pre hidden></pre>
+      <button class="danger" data-do="remove">Remove from library</button>
+      <p class="error" role="alert"></p>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

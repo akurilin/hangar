@@ -1,0 +1,42 @@
+{% for app in cards %}
+<article id="app-{{ app.id }}" data-id="{{ app.id }}" data-tab="{{ 'library' if app.library else 'discover' }}"
+ data-name="{{ app.name }}" data-path="{{ app.path }}" data-status="{{ app.status }}" data-note="{{ app.note }}"
+ data-port="{{ app.port or '' }}" data-url="{{ app.url }}" data-command="{{ app.command }}"
+ data-preview="{{ app.preview_error }}" {% if app.managed %}data-managed{% endif %}
+ {% if app.owned %}data-owned{% endif %} {% if app.login %}data-login{% endif %}
+ {% if app.protected %}data-protected{% endif %}
+ {% if not app.library %}hidden{% endif %}>
+  {% if app.library %}
+    {% set action = 'open' if app.url else 'launch' if app.can_start else 'details' %}
+    <button class="preview" data-do="{{ action }}" aria-label="{{ 'Open' if app.url else 'Start and open' if app.can_start else 'Inspect' }} {{ app.name }}">
+      {% if app.image %}<img src="/images/{{ app.id }}.png?v={{ app.image }}" alt="">{% else %}
+      <span class="monogram">{{ app.name[:2]|upper }}</span>{% endif %}
+      <span class="veil">{{ 'Open ↗' if app.url else 'Start & open' if app.can_start else 'Details' }}</span>
+    </button>
+    <div class="meta">
+      <div class="row"><h2>{{ app.name }}</h2>
+        <button class="icon menu" data-do="details" aria-label="{{ app.name }} settings">•••</button>
+      </div>
+      <div class="row controls">
+        <div class="status"><i></i>{{ app.status }}{% if app.port %} <code>:{{ app.port }}</code>{% endif %}</div>
+        {% if app.managed %}
+        <label class="login">Start at login
+          <input type="checkbox" role="switch" aria-label="Start {{ app.name }} at login"
+            {% if app.login %}checked{% elif not app.trusted or app.protected %}disabled{% endif %}>
+        </label>
+        {% elif app.protected %}<span class="managed-by">Managed by macOS</span>{% endif %}
+      </div>
+      <div class="actions">
+        {% if app.url %}<a href="{{ app.url }}" target="_blank" rel="noopener">Open <span>↗</span></a>
+        {% elif app.can_start %}<button class="primary" data-do="start"><span aria-hidden="true">▶</span>Start</button>
+        {% else %}<button data-do="details">{{ 'View log' if app.owned else 'Details' }}</button>{% endif %}
+        {% if app.owned %}<button data-do="stop"><b></b>Stop</button>{% endif %}
+      </div>
+    </div>
+  {% else %}
+    <div class="letter">{{ app.name[:1]|upper }}</div>
+    <div class="repo"><h2>{{ app.name }}</h2><code>{{ app.path }}</code></div>
+    <span class="managed-by">{{ 'External' if app.protected else 'Check manifest' if app.note else 'Manifest ready' if app.port else 'No manifest' }}</span>
+  {% endif %}
+</article>
+{% endfor %}
