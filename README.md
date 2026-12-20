@@ -17,9 +17,9 @@ Install starts the dashboard and registers it for future logins. Repeat it after
 ## Use the grid
 
 - **Library** includes enrolled projects and reachable web servers whose working directories identify them under `~/code`. Use **/** to search by name, folder or port.
-- **Click a thumbnail** to open a running app, or start an offline app and navigate there when ready. **Start** keeps the grid open. **Stop** unloads that app's job. A grayed-out thumbnail is the last cached screenshot.
-- **Start at login** on a card controls the next login. It has no effect on the current process. A stopped app stays stopped until explicitly started or the next enabled login.
-- **External** means the process was launched elsewhere. Stop it at its source before starting it through Hangar. Existing KeepAlive jobs remain under their original manager. Do not enable two login jobs for the same server.
+- **Click a thumbnail** to open a running app, or start an offline app and navigate there when ready. **Start** keeps the grid open. A grayed-out thumbnail is the last cached screenshot.
+- **Stop** works even if you started the app in a terminal. Hangar unloads its own job or asks the verified server processes to exit gracefully. A separate process manager may restart them. Enroll an app to start it again from the grid.
+- **Start at login** controls the next login. It has no effect on the current process, and Stop leaves the preference unchanged. Avoid enabling two login jobs for the same server.
 - **•••** opens the app details, command, log tail and removal control. Removal forgets enrollment and removes the app's login job. The project and manifest stay in place.
 - **Discover** is a read-only list of possible web projects in `~/code`. A visible tab checks the catalog and local servers every five seconds, more frequently during startup. Hidden tabs pause and catch up when visible. Scanning never executes a project.
 
@@ -49,7 +49,7 @@ Choose a distinct fixed port per project. Hangar exports `PORT` and substitutes 
 
 Commands run as your user with the project as working directory. The launch environment includes `~/.local/bin`, Homebrew, `/usr/local/bin` and system tools. Use project-specific executables for virtual environments or version managers. A terminal profile is not loaded. macOS can restrict background access to Documents or Desktop.
 
-Only enroll trusted code. A launch checks the declared arguments and port against approval, but the scripts those commands run can change. The dashboard binds to loopback. App links go to their own local addresses. Chrome previews use an isolated temporary profile, so authenticated apps may show their sign-in page. Hangar caches each screenshot locally and updates it when it sees a new server process. A browser is optional for capture and missing images use initials.
+Only enroll trusted code. A launch checks the declared arguments and port against approval, but the scripts those commands run can change. The dashboard binds to loopback. App links go to their own local addresses. Chrome previews use a temporary profile and a mock keychain to avoid macOS prompts. Authenticated apps may show their sign-in page. Hangar caches each screenshot locally and updates it when it sees a new server process. A browser is optional for capture and missing images use initials.
 
 ## How it works
 

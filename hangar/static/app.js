@@ -134,14 +134,12 @@ function syncDetails(card) {
   $('#note').textContent = [
     data.status,
     data.url || (data.port && ':' + data.port),
-    data.note ||
-      (data.status === 'External' &&
-        'Started outside Hangar. Stop it at the source to use Hangar controls.'),
+    data.note,
     data.preview,
   ]
     .filter(Boolean)
     .join(' · ');
-  $('[data-do=remove]').hidden = !('managed' in data) || 'owned' in data;
+  $('[data-do=remove]').hidden = !('managed' in data) || 'owned' in data || !!data.url;
   $('[data-do=log]').hidden = !('managed' in data);
 }
 function showDetails(card) {
@@ -201,8 +199,13 @@ document.addEventListener('click', async (event) => {
       !confirm('Remove this app and its login job? Project files stay in place.')
     )
       return;
-    if (action === 'stop') opening = null;
-    await request(path + (action === 'launch' ? 'start' : action), {});
+    if (action === 'stop') {
+      opening = null;
+      if (card.hasAttribute('data-protected')) message(card.dataset.note);
+    }
+    await request(path + (action === 'launch' ? 'start' : action), {
+      target: button.dataset.target,
+    });
     if (action === 'launch') opening = card.id;
     details.close();
     await refresh();

@@ -24,8 +24,9 @@ interrupting any server.
 
 Refresh visible views every few seconds, faster during startup. Pause when
 hidden and catch up on return. Capture previews in the background using an
-isolated browser profile. Cache them locally, refresh on a new server process,
-gray them out offline and fall back to initials if capture is unavailable.
+isolated browser profile without prompting for Keychain access. Cache them
+locally, refresh on a new server process, gray them out offline and fall
+back to initials if capture is unavailable.
 
 ## Enrollment
 
@@ -66,13 +67,16 @@ remove only the dashboard job.
 
 Give each app its own macOS LaunchAgent so it survives dashboard restarts.
 Only the dashboard auto-restarts. **Start at login** changes the next login
-without affecting the current process. **Stop** unloads only Hangar's job
-and preserves the login preference. Block enrollment or launch when another
+without affecting the current process. **Stop** preserves the login
+preference. Block enrollment or launch when another
 login job keeps the project alive, even if its port is temporarily free.
 
 Derive status from the OS job list, TCP listeners and HTTP responses.
-**Ownership determines whether Hangar can stop an app. Readiness determines
-whether it can open one.** Never kill a process by port.
+Show the same **Running**, **Open** and **Stop** controls regardless of who
+started the app. Stop unloads Hangar's job when present. Otherwise recheck
+the project, port, listener identities and HTTP response against the card
+before sending SIGTERM to the server processes. Leave their launcher alone.
+Warn if a login job may restart the app. Never kill a process by port alone.
 
 | Observation | Dashboard behavior |
 | --- | --- |
@@ -80,7 +84,7 @@ whether it can open one.** Never kill a process by port.
 | Hangar's job or its descendants own the assigned listener and the health path returns success or a redirect | Show **Running** and open the app root. Health defaults to `/`. |
 | The job is alive but unready | Show **Starting**, then **Not ready** after a timeout. Keep Stop and logs available. |
 | The job exits with an error | Show **Failed** and offer logs and retry. |
-| A server started elsewhere serves HTML from the project, even on another port | Show **External**. Allow Open, prevent duplicate starts and leave shutdown to its owner. |
+| A server started elsewhere serves HTML from the project, even on another port | Use its live URL and prevent duplicate starts. Restart from the grid requires enrollment. |
 | An unrelated process occupies the assigned port | Show **Port busy** and leave the listener alone. |
 
 Match external servers by working directory, preferring the deepest enrolled
@@ -94,5 +98,5 @@ ancestor so nested projects appear once. Exclude Hangar itself.
    both operations and can still be stopped.
 3. Change the approved command on disk. Neither manual start nor the next
    login runs the replacement before review.
-4. Start the app from a terminal, then repeat with an unrelated server on
-   its port. Hangar distinguishes the two and takes control of neither.
+4. Start the app from a terminal and stop it from the grid. An unrelated
+   server using the same port must remain untouched.

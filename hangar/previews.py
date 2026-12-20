@@ -45,6 +45,8 @@ class Previews:
                 args = [
                     CHROME,
                     "--headless",
+                    # Disposable previews should never prompt for the user's Keychain.
+                    "--use-mock-keychain",
                     "--no-first-run",
                     "--disable-extensions",
                     "--disable-background-networking",

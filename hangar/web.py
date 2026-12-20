@@ -21,6 +21,10 @@ class Enrollment(BaseModel):
     text: str
 
 
+class Control(BaseModel):
+    target: str = ""
+
+
 def create_app(catalog, address):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     library = Library(catalog)
@@ -68,8 +72,8 @@ def create_app(catalog, address):
         return library.enroll(body.path, body.text)
 
     @app.post("/api/apps/{key}/{action}")
-    def control(key: str, action: str):
-        library.action(key, action)
+    def control(key: str, action: str, body: Control | None = None):
+        library.action(key, action, body.target if body else "")
 
     @app.get("/api/apps/{key}/log")
     def logs(key: str):

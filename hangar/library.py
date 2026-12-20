@@ -10,7 +10,7 @@ from threading import RLock
 
 import psutil
 
-from .agents import Agent, jobs, unload
+from .agents import APP_PREFIX, STOP_WAIT, Agent, jobs, unload
 from .catalog import Project, identifier
 from .previews import Previews
 from .probe import listeners, probe, url
@@ -28,8 +28,9 @@ def approved(project, entry):
     return server.argv() == entry["approved"] and server.port == entry["port"]
 
 
-def related(owners, path):
-    return all(o.cwd and o.cwd.is_relative_to(path) for o in owners)
+def listener_target(port, owners):
+    # A project can serve several apps. Bind Stop to the one shown on the card.
+    return ":".join(map(str, [port, *sorted({owner.pid for owner in owners})]))
 
 
 def belongs(owner, pid):
@@ -54,27 +55,28 @@ class Library:
         self.previews = Previews(catalog.thumbs)
         self.started = {}
 
-    def candidates(self, ports):
+    def listener_project(self, owner, registered):
         # Prefer the deepest enrolled folder so a nested app appears only once.
+        cwd = owner.cwd
+        if owner.pid == os.getpid() or not cwd:
+            return None
+        for path in (cwd, *cwd.parents):
+            if path in registered:
+                return path
+        if cwd.is_relative_to(self.catalog.root):
+            parts = cwd.relative_to(self.catalog.root).parts
+            if parts and not parts[0].startswith("."):
+                return self.catalog.root / parts[0]
+        return None
+
+    def candidates(self, ports):
         registered = {Path(e["path"]) for e in self.catalog.entries.values()}
         mapping = {}
         for port, owners in ports.items():
-            # The foreground dashboard itself can be inside ~/code.
-            if any(o.pid == os.getpid() for o in owners):
-                continue
-            cwd = next(iter(owners)).cwd
-            if not cwd:
-                continue
-            path = next((p for p in (cwd, *cwd.parents) if p in registered), None)
-            if path is None:
-                if not cwd.is_relative_to(self.catalog.root):
-                    continue
-                parts = cwd.relative_to(self.catalog.root).parts
-                if not parts or parts[0].startswith("."):
-                    continue
-                path = self.catalog.root / parts[0]
-            if related(owners, path):
-                mapping.setdefault(path, []).append(port)
+            # Only offer controls when every listener maps to the same project.
+            paths = {self.listener_project(owner, registered) for owner in owners}
+            if len(paths) == 1 and None not in paths:
+                mapping.setdefault(paths.pop(), []).append(port)
         return mapping
 
     def cards(self):
@@ -106,7 +108,7 @@ class Library:
         protected = project.path in self.catalog.external
         port = entry["port"] if entry else server.port if server else None
         status, link, title, note = "Offline", "", "", ""
-        external = False
+        target = ""
         if pid:
             owners = ports.get(port, set())
             if owners and all(belongs(o, pid) for o in owners):
@@ -122,21 +124,16 @@ class Library:
                 note = "No healthy response on the assigned port. Check the log."
         else:
             # External servers can choose a different port from the declared one.
-            choices = list(dict.fromkeys([port, *candidates.get(project.path, [])]))
-            for candidate in choices:
-                owners = ports.get(candidate)
-                if (
-                    not owners
-                    or any(o.pid == os.getpid() for o in owners)
-                    or not related(owners, project.path)
-                ):
-                    continue
+            choices = candidates.get(project.path, [])
+            for candidate in sorted(choices, key=lambda p: (p != port, p)):
+                owners = ports[candidate]
                 host = next(iter(owners)).host
                 ok, title = probe(host, candidate, "/", True)
                 if ok:
-                    external, link, port, status = True, url(host, candidate), candidate, "External"
+                    target = listener_target(candidate, owners)
+                    link, port, status = url(host, candidate), candidate, "Running"
                     break
-            if not external:
+            if not link:
                 if port in ports:
                     status = "Port busy"
                     note = f"Port {port} is occupied. Hangar will leave the listener alone."
@@ -161,15 +158,13 @@ class Library:
         if not link and not pid and (project.error or (entry and not trusted)):
             status = "Review"
         if protected:
-            note = "Managed by an existing macOS login job."
+            note = "A macOS login job may restart this app after you stop it."
         if link:
             self.previews.request(key, link, pid or next(iter(ports[port])).pid)
         image = self.previews.file(key)
         return {
             "id": key,
-            "name": external_title(title, project.name)
-            if external and not server
-            else project.name,
+            "name": external_title(title, project.name) if target and not server else project.name,
             "path": str(project.path),
             "port": port,
             "status": status,
@@ -178,6 +173,7 @@ class Library:
             "managed": bool(entry),
             "library": bool(entry or link),
             "owned": bool(pid),
+            "stop_target": target,
             "login": agent.login.exists(),
             "protected": protected,
             "trusted": trusted,
@@ -214,8 +210,42 @@ class Library:
                 agent.set_login(True)
             return key
 
-    def action(self, key, action):
+    def stop_listener(self, key, target):
+        # A card can be stale. Only signal processes rediscovered for this project.
+        job = jobs().get(APP_PREFIX + key)
+        ports = listeners()
+        matches = (
+            port
+            for path, choices in self.candidates(ports).items()
+            if identifier(path) == key
+            for port in choices
+            if listener_target(port, ports[port]) == target
+        )
+        port = next(matches, None)
+        if (job and job[0]) or port is None:
+            raise ValueError("The running app changed. Refresh and try again.")
+
+        owners = ports[port]
+        if not probe(next(iter(owners)).host, port, "/", True)[0]:
+            raise ValueError("Cannot verify the web server. Refresh and try again.")
+
+        # Signal only the listeners, never the terminal or agent that launched them.
+        try:
+            servers = [psutil.Process(pid) for pid in {o.pid for o in owners}]
+            for server in servers:
+                server.terminate()
+            _, alive = psutil.wait_procs(servers, timeout=STOP_WAIT)
+        except psutil.Error as exc:
+            raise ValueError(f"Could not stop the app: {exc}") from exc
+        if alive:
+            raise ValueError("The app is still running after a shutdown request.")
+        if port in listeners():
+            raise ValueError("The app stopped, but the port is back in use.")
+
+    def action(self, key, action, target=""):
         with self.lock:
+            if action == "stop" and target:
+                return self.stop_listener(key, target)
             if key not in self.catalog.entries:
                 raise ValueError("Enroll this app first.")
             project = Project.read(Path(self.catalog.entries[key]["path"]))

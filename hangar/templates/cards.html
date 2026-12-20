@@ -24,19 +24,21 @@
           <input type="checkbox" role="switch" aria-label="Start {{ app.name }} at login"
             {% if app.login %}checked{% elif not app.trusted or app.protected %}disabled{% endif %}>
         </label>
-        {% elif app.protected %}<span class="managed-by">Managed by macOS</span>{% endif %}
+        {% endif %}
       </div>
       <div class="actions">
         {% if app.url %}<a href="{{ app.url }}" target="_blank" rel="noopener">Open <span>↗</span></a>
         {% elif app.can_start %}<button class="primary" data-do="start"><span aria-hidden="true">▶</span>Start</button>
         {% else %}<button data-do="details">{{ 'View log' if app.owned else 'Details' }}</button>{% endif %}
-        {% if app.owned %}<button data-do="stop"><b></b>Stop</button>{% endif %}
+        {% if app.owned or app.stop_target %}
+        <button data-do="stop" data-target="{{ app.stop_target }}"><b></b>Stop</button>
+        {% endif %}
       </div>
     </div>
   {% else %}
     <div class="letter">{{ app.name[:1]|upper }}</div>
     <div class="repo"><h2>{{ app.name }}</h2><code>{{ app.path }}</code></div>
-    <span class="managed-by">{{ 'External' if app.protected else 'Check manifest' if app.note else 'Manifest ready' if app.port else 'No manifest' }}</span>
+    <span class="managed-by">{{ 'Starts automatically' if app.protected else 'Check manifest' if app.note else 'Manifest ready' if app.port else 'No manifest' }}</span>
   {% endif %}
 </article>
 {% endfor %}

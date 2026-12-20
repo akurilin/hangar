@@ -129,7 +129,7 @@ def test_external_listener_and_conflict(setup):
     library = Library(catalog)
     port = free_port()
     key = register(library, path, declaration(port))
-    for cwd, expected in [(path, "External"), (path.parent, "Port busy")]:
+    for cwd, expected in [(path, "Running"), (path.parent, "Port busy")]:
         with subprocess.Popen(
             [sys.executable, "-m", "http.server", str(port), "--bind", LOOPBACK],
             cwd=cwd,
@@ -142,9 +142,14 @@ def test_external_listener_and_conflict(setup):
                 assert not card["owned"] and not card["can_start"]
                 with pytest.raises(ValueError, match="Port busy"):
                     library.action(key, "start")
-                with pytest.raises(ValueError, match="No Hangar job"):
-                    library.action(key, "stop")
-                assert server.poll() is None
+                if cwd == path:
+                    library.action(key, "stop", card["stop_target"])
+                    assert port not in listeners()
+                else:
+                    assert not card["stop_target"]
+                    with pytest.raises(ValueError, match="No Hangar job"):
+                        library.action(key, "stop")
+                    assert server.poll() is None
             finally:
                 server.terminate()
 
