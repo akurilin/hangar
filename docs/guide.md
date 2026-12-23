@@ -6,11 +6,22 @@ Install [uv](https://docs.astral.sh/uv/) and run these commands from this checko
 
 ```sh
 uv sync
-uv run hangar install
-uv run hangar open
+uv tool install --editable .
+hangar install
+hangar open
 ```
 
 Install starts the dashboard and registers it for future logins. Repeat it after a dashboard update. To choose another port, use the same `--port` argument for `install` and `open`. For foreground development, use `uv run hangar serve` instead of installing. Run a single dashboard for your library.
+
+## CLI
+
+Once installed with `uv tool install --editable .`, `hangar` is available globally on `PATH`:
+
+- `hangar list` (`hangar ls`) — show Library apps, status, port, and URL (`--all` includes Discover projects; `--json` outputs JSON).
+- `hangar start [target]` / `hangar stop [target]` / `hangar restart [target]` — control an app by name, folder, path, or ID (defaults to the current directory).
+- `hangar logs [target]` — print the app's recent launch log.
+- `hangar enroll [directory]` — enroll the manifest in `directory` (defaults to `.`).
+- `hangar open [target]` — open the dashboard, or a running app's URL when `target` is given.
 
 ## Use the grid
 

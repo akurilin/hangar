@@ -67,6 +67,10 @@ def create_app(catalog, address):
             request=request, name="cards.html", context={"cards": library.cards()}
         )
 
+    @app.get("/api/apps")
+    def apps():
+        return library.cards()
+
     @app.post("/api/enroll")
     def enroll(body: Enrollment):
         return library.enroll(body.path, body.text)
