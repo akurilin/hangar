@@ -13,6 +13,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from hangar.agents import Agent
 from hangar.catalog import MANIFEST, Catalog, Project
+from hangar.library import START_TIMEOUT
 from hangar.probe import LOOPBACK
 from hangar.web import create_app
 
@@ -27,9 +28,11 @@ APP_HEADING = "Kyoto, April"
 PRODUCTION_URL = "https://notes.example.com/journal"
 DEPLOYMENT = f'[production]\nurl = "{PRODUCTION_URL}"\nprovider = "Render"\n'
 SERVER = [sys.executable, "-u", "-m", "http.server", "--bind", LOOPBACK]
-# Allow time for the dashboard to poll and macOS to start or stop the server.
+# Allow time for the dashboard to poll and macOS to stop the server.
 WAIT_SECONDS = 15
 WAIT_MS = WAIT_SECONDS * 1000
+# A cold LaunchAgent can still be starting when the usual UI wait ends.
+OPEN_WAIT_MS = (START_TIMEOUT + WAIT_SECONDS) * 1000
 
 
 @pytest.fixture
@@ -76,7 +79,7 @@ def test_discover_enroll_open_and_stop(dashboard):
     page.goto("/")
     preview = page.get_by_role("button", name=f"Start and open {APP_NAME}")
     preview.click()
-    expect(page.get_by_role("heading", name=APP_HEADING)).to_be_visible(timeout=WAIT_MS)
+    expect(page.get_by_role("heading", name=APP_HEADING)).to_be_visible(timeout=OPEN_WAIT_MS)
 
     page.goto("/")
     page.get_by_role("button", name="Stop").click()
