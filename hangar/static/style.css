@@ -245,7 +245,7 @@ article {
   object-position: top;
   transition: transform 0.25s;
 }
-.preview:is(:hover, :focus-visible) img {
+.preview:is(:hover, :focus-visible) img:not(.backdrop) {
   transform: scale(1.035);
 }
 .veil {
@@ -267,6 +267,21 @@ article {
   letter-spacing: -3px;
   color: #fff;
 }
+.preview img.backdrop {
+  position: absolute;
+  inset: 0;
+  object-position: center;
+  transform: scale(1.35);
+  filter: blur(24px) brightness(0.55);
+}
+.preview img.app-icon {
+  position: relative;
+  height: 50%;
+  width: 72%;
+  object-fit: contain;
+  object-position: center;
+  filter: drop-shadow(0 5px 9px #0004);
+}
 [data-environment='production'] .preview {
   flex-direction: column;
   gap: 0;
@@ -276,10 +291,15 @@ article {
     linear-gradient(120deg, #17395e, #117c80);
 }
 .host {
-  max-width: 90%;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  position: relative;
+  max-width: 95%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font: 12px/1.4 ui-monospace, monospace;
+  text-shadow: 0 1px 3px #0008;
+}
+.app-icon + .host {
+  margin-top: 14px;
 }
 [data-environment='production'] .status {
   color: var(--ink);

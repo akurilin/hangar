@@ -15,7 +15,9 @@ interrupting any server.
   section in `hangar.toml`. Read the HTTPS `url` and optional `provider`.
   The local `[server]` section is optional for these projects. Give each
   instance its own card. Only visit production on Open and keep all
-  process controls and readiness checks local.
+  process controls and readiness checks local. Display a project-relative
+  `[production]` image when declared. Fall back to the `[app]` icon on
+  cards without a preview, then initials.
 - **Click a preview** to open a live app at its own URL. For a launchable
   offline app, start it and navigate once it's ready. **Start** alone keeps
   the grid open. If launch fails, stay on the grid and explain why.

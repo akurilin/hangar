@@ -41,8 +41,11 @@ def create_app(catalog, address):
             return JSONResponse({"detail": "Use the local dashboard."}, HTTPStatus.FORBIDDEN)
         response = await call_next(request)
         response.headers["X-Frame-Options"] = "DENY"
+        # An SVG opened directly should still behave like a static image.
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; frame-ancestors 'none'; base-uri 'none'"
+            "sandbox; default-src 'none'"
+            if request.url.path.startswith("/artwork/")
+            else "default-src 'self'; frame-ancestors 'none'; base-uri 'none'"
         )
         response.headers["Cache-Control"] = (
             "no-store" if request.url.path.startswith(("/api/", "/images/")) else "no-cache"
@@ -87,6 +90,15 @@ def create_app(catalog, address):
     def image(key: str):
         file = library.previews.file(key)
         if not file.is_file():
+            raise HTTPException(HTTPStatus.NOT_FOUND)
+        return FileResponse(file)
+
+    @app.get("/artwork/{key}/{kind}")
+    def artwork(key: str, kind: str):
+        with library.lock:
+            project = catalog.projects.get(key)
+            file = project.artwork(kind) if project else None
+        if not file:
             raise HTTPException(HTTPStatus.NOT_FOUND)
         return FileResponse(file)
 

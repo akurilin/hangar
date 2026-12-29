@@ -11,7 +11,7 @@ from threading import RLock
 import psutil
 
 from .agents import APP_PREFIX, STOP_WAIT, Agent, jobs, unload
-from .catalog import PRODUCTION, Project, identifier
+from .catalog import COVER, ICON, PRODUCTION, Project, identifier
 from .previews import Previews
 from .probe import listeners, probe, url
 
@@ -28,9 +28,17 @@ def approved(project, entry):
     return bool(server and server.argv() == entry["approved"] and server.port == entry["port"])
 
 
+def artwork_url(project, kind):
+    file = project.artwork(kind)
+    if file:
+        return f"/artwork/{project.id}/{kind}?v={file.stat().st_mtime_ns}"
+    return ""
+
+
 def production_card(project):
     # Discovery reads unreviewed projects. Only visit a deployment when the user opens it.
     deployment = project.manifest.production
+    cover = artwork_url(project, COVER)
     return {
         "id": f"{project.id}-{PRODUCTION}",
         "environment": PRODUCTION,
@@ -39,6 +47,8 @@ def production_card(project):
         "status": "Production",
         "provider": deployment.provider,
         "host": deployment.url.host,
+        "cover": cover,
+        "icon": "" if cover else artwork_url(project, ICON),
         "url": str(deployment.url),
         "library": True,
         "port": None,
@@ -188,6 +198,7 @@ class Library:
         if link:
             self.previews.request(key, link, pid or next(iter(ports[port])).pid)
         image = self.previews.file(key)
+        captured = image.stat().st_mtime_ns if image.exists() else None
         return {
             "id": key,
             "environment": "local",
@@ -213,7 +224,8 @@ class Library:
             and not link
             and port not in ports
             and status != "Starting",
-            "image": image.stat().st_mtime_ns if image.exists() else None,
+            "image": captured,
+            "icon": "" if captured else artwork_url(project, ICON),
             "preview_error": self.previews.errors.get(key, ""),
             "command": shlex.join(entry["approved"]) if entry else "",
         }

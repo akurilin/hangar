@@ -83,7 +83,8 @@ def dashboard(request: Request):
     project = Project(
         Path("~/code/cookbook"), Manifest(app=App(name=DEPLOYED), production=deployment)
     )
-    cards.append(production_card(project) | {"url": f"/images/{slug(DEPLOYED)}.png"})
+    sample = f"/images/{slug(DEPLOYED)}.png"
+    cards.append(production_card(project) | {"url": sample, "cover": sample})
     cards.sort(key=lambda c: (not c["url"], c["name"]))
     return TEMPLATES.TemplateResponse(request=request, name=template, context={"cards": cards})
 

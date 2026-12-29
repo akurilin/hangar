@@ -39,10 +39,12 @@ Create `hangar.toml` in a project directly under `~/code`. If the project alread
 ```toml
 [app]
 name = "Field Notes"
+icon = "public/favicon.svg"
 
 [production]
 url = "https://notes.example.com/journal"
 provider = "Render"
+# image = "docs/journal.webp"
 ```
 
 The next refresh adds a **Production** card to Library. Use an HTTPS URL you can open in your browser. Keep credentials and tokens out of the URL. The optional provider label can be anything, including `DigitalOcean`. Private deployments still require your usual network access and sign-in.
@@ -50,6 +52,12 @@ The next refresh adds a **Production** card to Library. Use an HTTPS URL you can
 Hangar reads the declaration on each scan. It only visits the URL when you open it, so the card shows where the app is deployed without reporting uptime. To remove the card, delete the section or delete the manifest if it only described production.
 
 No enrollment is needed. If you also run a local server, Hangar shows it separately with a **Local** label. Add and enroll a `[server]` section to start it from Hangar. Stopping or removing the local instance leaves the deployment link in place.
+
+### Choose card artwork
+
+Set `icon` under `[app]` to use your logo on the production card and on local cards without a cached screenshot. For a full-width production preview, set `image` under `[production]` to a screenshot or illustration. A wide image around 1.8 times as wide as it is tall fits the card.
+
+Both fields are optional. Use SVG, PNG, JPEG or WebP files inside the project, with paths relative to `hangar.toml`. Hangar picks up changes on refresh. If the production image is missing, Hangar uses the icon, then initials.
 
 ## Enroll an app with a coding agent
 

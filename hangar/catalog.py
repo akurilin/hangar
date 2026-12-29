@@ -20,6 +20,9 @@ from pydantic import (
 
 MANIFEST = "hangar.toml"
 PRODUCTION = "production"
+ICON = "icon"
+COVER = "cover"
+IMAGE_EXTENSIONS = {".svg", ".png", ".jpg", ".jpeg", ".webp"}
 MAX_PORT = 65535
 HOME = Path.home()
 AGENTS = HOME / "Library/LaunchAgents"
@@ -46,12 +49,14 @@ class App(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1)
     description: str = ""
+    icon: Path | None = None
 
 
 class Production(BaseModel):
     model_config = ConfigDict(extra="forbid")
     url: HttpUrl
     provider: str = ""
+    image: Path | None = None
 
     @field_validator("url")
     @classmethod
@@ -144,6 +149,30 @@ class Project:
     @property
     def name(self):
         return self.manifest.app.name if self.manifest else self.path.name
+
+    def artwork(self, kind):
+        # Serve only declared images inside this checkout, including after resolving symlinks.
+        if not self.manifest:
+            return None
+        if kind == ICON:
+            relative = self.manifest.app.icon
+        elif kind == COVER and self.manifest.production:
+            relative = self.manifest.production.image
+        else:
+            return None
+        if not relative or relative.is_absolute():
+            return None
+        try:
+            file = (self.path / relative).resolve()
+            if (
+                file.is_relative_to(self.path)
+                and file.suffix.lower() in IMAGE_EXTENSIONS
+                and file.is_file()
+            ):
+                return file
+        except (OSError, ValueError, RuntimeError):
+            pass
+        return None
 
     @classmethod
     def read(cls, path):

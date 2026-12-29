@@ -12,11 +12,19 @@
   {% if app.library %}
     {% set action = 'open' if app.url else 'launch' if app.can_start else 'details' %}
     <button class="preview" data-do="{{ action }}" aria-label="{{ 'Open' if app.url else 'Start and open' if app.can_start else 'Inspect' }} {{ label }}">
-      {% if production %}
-      <span class="monogram">{{ app.name[:2]|upper }}</span>
-      <span class="host">{{ app.host }}</span>
-      {% elif app.image %}<img src="/images/{{ app.id }}.png?v={{ app.image }}" alt="">{% else %}
-      <span class="monogram">{{ app.name[:2]|upper }}</span>{% endif %}
+      {% if app.cover %}
+      <img src="{{ app.cover }}" alt="">
+      {% elif app.image %}
+      <img src="/images/{{ app.id }}.png?v={{ app.image }}" alt="">
+      {% else %}
+        {% if app.icon %}
+        <img class="backdrop" src="{{ app.icon }}" alt="">
+        <img class="app-icon" src="{{ app.icon }}" alt="">
+        {% else %}
+        <span class="monogram">{{ app.name[:2]|upper }}</span>
+        {% endif %}
+        {% if production %}<span class="host">{{ app.host }}</span>{% endif %}
+      {% endif %}
       <span class="veil">{{ 'Open ↗' if app.url else 'Start & open' if app.can_start else 'Details' }}</span>
     </button>
     <div class="meta">

@@ -93,9 +93,16 @@ def test_open_production_after_stopping_terminal_server(dashboard):
             page.goto("/")
             expect(page.get_by_role("heading", name=APP_NAME)).to_be_visible(timeout=WAIT_MS)
             # The same project can declare a deployment without a local launch command.
-            (project / MANIFEST).write_text(f'[app]\nname = "{APP_NAME}"\n{DEPLOYMENT}')
+            (project / "logo.svg").write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
+                '<circle cx="16" cy="16" r="14"/></svg>'
+            )
+            (project / MANIFEST).write_text(
+                f'[app]\nname = "{APP_NAME}"\nicon = "logo.svg"\n{DEPLOYMENT}'
+            )
             production = page.get_by_role("article").filter(has_text="Production · Render")
             expect(production).to_be_visible(timeout=WAIT_MS)
+            production.locator("img.app-icon").evaluate("icon => icon.decode()")
             page.get_by_role("button", name="Stop").click()
             process.wait(timeout=WAIT_SECONDS)
             expect(page.get_by_role("article")).to_have_count(1, timeout=WAIT_MS)
