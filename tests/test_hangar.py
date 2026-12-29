@@ -1,4 +1,4 @@
-"""Smoke-test the two ways an app reaches the Hangar library."""
+"""Smoke-test opening and managing apps from the Hangar library."""
 
 import json
 import os
@@ -24,6 +24,8 @@ pytestmark = pytest.mark.skipif(
 
 APP_NAME = "Field Notes"
 APP_HEADING = "Kyoto, April"
+PRODUCTION_URL = "https://notes.example.com/journal"
+DEPLOYMENT = f'[production]\nurl = "{PRODUCTION_URL}"\nprovider = "Render"\n'
 SERVER = [sys.executable, "-u", "-m", "http.server", "--bind", LOOPBACK]
 # Allow time for the dashboard to poll and macOS to start or stop the server.
 WAIT_SECONDS = 15
@@ -63,7 +65,7 @@ def test_discover_enroll_open_and_stop(dashboard):
         port = sock.getsockname()[1]
     (project / MANIFEST).write_text(
         f'[app]\nname = "{APP_NAME}"\n[server]\n'
-        f"start = {json.dumps([*SERVER, '{port}'])}\nport = {port}\n"
+        f"start = {json.dumps([*SERVER, '{port}'])}\nport = {port}\n{DEPLOYMENT}"
     )
 
     page.goto("/")
@@ -79,9 +81,10 @@ def test_discover_enroll_open_and_stop(dashboard):
     page.goto("/")
     page.get_by_role("button", name="Stop").click()
     expect(preview).to_be_visible(timeout=WAIT_MS)
+    expect(page.get_by_role("heading", name=APP_NAME)).to_have_count(2)
 
 
-def test_stop_app_started_in_terminal(dashboard):
+def test_open_production_after_stopping_terminal_server(dashboard):
     page, project, _ = dashboard
     # Visit Hangar after the terminal server announces its listening port.
     with subprocess.Popen([*SERVER, "0"], cwd=project, stdout=subprocess.PIPE) as process:
@@ -89,8 +92,18 @@ def test_stop_app_started_in_terminal(dashboard):
             assert process.stdout.readline(), "The sample server exited before startup"
             page.goto("/")
             expect(page.get_by_role("heading", name=APP_NAME)).to_be_visible(timeout=WAIT_MS)
+            # The same project can declare a deployment without a local launch command.
+            (project / MANIFEST).write_text(f'[app]\nname = "{APP_NAME}"\n{DEPLOYMENT}')
+            production = page.get_by_role("article").filter(has_text="Production · Render")
+            expect(production).to_be_visible(timeout=WAIT_MS)
             page.get_by_role("button", name="Stop").click()
             process.wait(timeout=WAIT_SECONDS)
-            expect(page.get_by_text("Your library is empty")).to_be_visible(timeout=WAIT_MS)
+            expect(page.get_by_role("article")).to_have_count(1, timeout=WAIT_MS)
         finally:
             process.terminate()
+
+    # Serve the destination inside Chrome so the workflow needs no hosted sample app.
+    page.context.route(PRODUCTION_URL, lambda route: route.fulfill(body="Journal"))
+    with page.context.expect_page() as popup:
+        production.get_by_role("link", name="Open").click()
+    expect(popup.value).to_have_url(PRODUCTION_URL)

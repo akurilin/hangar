@@ -7,10 +7,15 @@ interrupting any server.
 
 ## User experience
 
-- **Library** is a responsive grid of enrolled apps and live web apps found
-  under `~/code`. Put reachable apps first, then sort by name. Show a preview,
+- **Library** is a responsive grid of enrolled apps, production deployments
+  and live web apps found under `~/code`. Put apps with URLs first, then sort by name. Show a preview,
   name, status, port and available actions. Support light and dark mode.
   Press `/` to search by name, path or port.
+- **Production** appears automatically for projects with a `[production]`
+  section in `hangar.toml`. Read the HTTPS `url` and optional `provider`.
+  The local `[server]` section is optional for these projects. Give each
+  instance its own card. Only visit production on Open and keep all
+  process controls and readiness checks local.
 - **Click a preview** to open a live app at its own URL. For a launchable
   offline app, start it and navigate once it's ready. **Start** alone keeps
   the grid open. If launch fails, stay on the grid and explain why.

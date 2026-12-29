@@ -267,6 +267,25 @@ article {
   letter-spacing: -3px;
   color: #fff;
 }
+[data-environment='production'] .preview {
+  flex-direction: column;
+  gap: 0;
+  color: white;
+  background:
+    repeating-radial-gradient(circle at 90% 130%, transparent 0 21px, #ffffff14 22px 23px),
+    linear-gradient(120deg, #17395e, #117c80);
+}
+.host {
+  max-width: 90%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: 12px/1.4 ui-monospace, monospace;
+}
+[data-environment='production'] .status {
+  color: var(--ink);
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
 article[data-url=''] .preview {
   filter: grayscale(1);
 }
@@ -282,6 +301,16 @@ h2 {
   font-weight: 640;
   overflow-wrap: anywhere;
   min-width: 0;
+}
+h2 small {
+  display: inline-block;
+  vertical-align: middle;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--muted);
+  font-size: 12px;
+  letter-spacing: normal;
+  font-weight: 500;
 }
 button.menu {
   letter-spacing: 1px;
@@ -379,6 +408,7 @@ article[data-tab='discover'] {
 }
 dialog {
   color: inherit;
+  overflow-wrap: anywhere;
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 19px;

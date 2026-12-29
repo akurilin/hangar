@@ -10,7 +10,7 @@ from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 
 from .agents import DASHBOARD, dashboard, jobs
-from .catalog import MANIFEST, MAX_PORT, Catalog, parse
+from .catalog import MANIFEST, MAX_PORT, PRODUCTION, Catalog, parse
 from .probe import LOOPBACK
 
 DEFAULT_PORT = 7474
@@ -48,20 +48,16 @@ def enroll(directory, port):
     path = Path(directory).expanduser().resolve()
     text = (path / MANIFEST).read_text()
     manifest = parse(text)
+    server = manifest.local_server()
     api(port, "POST", "/api/enroll", {"path": str(path), "text": text})
-    print(f"Enrolled {manifest.app.name} on port {manifest.server.port}.")
+    print(f"Enrolled {manifest.app.name} on port {server.port}.")
 
 
-def resolve_app(cards, target):
+def resolve_app(cards, target, production=False):
+    if production:
+        cards = [c for c in cards if c.get("environment") == PRODUCTION]
     if target is None:
-        resolved = str(Path.cwd().resolve())
-        matches = [c for c in cards if c["path"] == resolved]
-        if matches:
-            return matches[0]
-        raise ValueError(
-            f"No Hangar app found for {resolved}. Pass a name, path, or run 'hangar list'."
-        )
-
+        target = str(Path.cwd().resolve())
     candidate_path = str(Path(target).expanduser().resolve())
     for matcher in (
         lambda c: c["path"] == candidate_path,
@@ -70,12 +66,14 @@ def resolve_app(cards, target):
         lambda c: Path(c["path"]).name.lower() == target.lower(),
     ):
         matches = [c for c in cards if matcher(c)]
-        if len(matches) == 1:
-            return matches[0]
+        # A shared folder is one project. Keep its default target local, even when offline.
+        if matches and len({c["path"] for c in matches}) == 1:
+            return next((c for c in matches if c.get("environment") != PRODUCTION), matches[0])
         if len(matches) > 1:
             names = ", ".join(f"{c['name']} ({c['path']})" for c in matches)
             raise ValueError(f"Ambiguous target {target!r}: {names}")
-    raise ValueError(f"No Hangar app matched {target!r}. Run 'hangar list' to see apps.")
+    kind = "production deployment" if production else "Hangar app"
+    raise ValueError(f"No {kind} matched {target!r}. Run 'hangar list' to see apps.")
 
 
 def list_apps(port, show_all=False, as_json=False):
@@ -139,6 +137,10 @@ def start_app(port, card):
 def control_app(command, target, port):
     cards = api(port, "GET", "/api/apps")
     card = resolve_app(cards, target)
+    if card.get("environment") == PRODUCTION:
+        raise ValueError(
+            f"{card['name']} is a production link. Hangar only controls local servers."
+        )
     if command == "logs":
         output = api(port, "GET", f"/api/apps/{card['id']}/log")
         print(output, end="" if output.endswith("\n") else "\n")
@@ -160,7 +162,7 @@ def control_app(command, target, port):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Hangar · local web app library")
+    parser = argparse.ArgumentParser(description="Hangar · web app library")
     parser.add_argument(
         "command",
         choices=[
@@ -185,8 +187,11 @@ def main():
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--all", action="store_true", help="Include unenrolled Discover projects")
     parser.add_argument("--json", action="store_true", help="Output JSON (for list)")
-    args = parser.parse_args()
+    parser.add_argument("--production", action="store_true", help="Open the production deployment")
+    args = parser.parse_intermixed_args()
     command, port = args.command, args.port
+    if args.production and command != "open":
+        parser.error("--production is only available with open.")
     if not 1 <= port <= MAX_PORT:
         parser.error("Choose a valid TCP port.")
     address = f"http://{LOOPBACK}:{port}"
@@ -215,9 +220,9 @@ def main():
         return
 
     if command == "open":
-        if args.target:
+        if args.target or args.production:
             try:
-                card = resolve_app(api(port, "GET", "/api/apps"), args.target)
+                card = resolve_app(api(port, "GET", "/api/apps"), args.target, args.production)
                 if not card["url"]:
                     raise ValueError(f"{card['name']} is not running. Run 'hangar start' first.")
                 webbrowser.open(card["url"])

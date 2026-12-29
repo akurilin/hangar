@@ -44,21 +44,26 @@ async function request(path, body) {
 function filter() {
   const cards = [...grid.children];
   const library = cards.filter((card) => card.dataset.tab === 'library');
-  const running = library.filter((card) => card.dataset.url).length;
+  const local = library.filter((card) => card.dataset.environment === 'local');
+  const running = local.filter((card) => card.dataset.url).length;
+  const production = library.length - local.length;
   const query = search.value.trim().toLowerCase();
   const discover = tab === 'discover';
   grid.classList.toggle('discover', discover);
   for (const card of cards) {
-    const { name, path, port } = card.dataset;
-    card.hidden =
-      card.dataset.tab !== tab || ![name, path, port].join(' ').toLowerCase().includes(query);
+    const { name, path, port, environment, provider, url } = card.dataset;
+    const terms = [name, path, port, environment, provider, url].join(' ').toLowerCase();
+    card.hidden = card.dataset.tab !== tab || !terms.includes(query);
   }
   $('#total').textContent = library.length;
   $('#found').textContent = cards.length - library.length;
   $('h1').textContent = discover ? 'Discover' : 'My apps';
   $('#summary').textContent = discover
     ? 'Web projects detected in ~/code'
-    : running + ' running · ' + (library.length - running) + ' offline';
+    : [
+        local.length && running + ' running · ' + (local.length - running) + ' offline',
+        production && production + ' in production',
+      ].filter(Boolean).join(' · ');
   $('#empty').hidden = cards.some((card) => !card.hidden);
   $('#empty h2').textContent = query
     ? 'No matches'
@@ -66,7 +71,7 @@ function filter() {
       ? 'No more projects'
       : 'Your library is empty';
   $('#empty p').textContent = query
-    ? 'Try a different name or port.'
+    ? 'Try a different name, host or port.'
     : 'New projects in ~/code appear automatically.';
   document
     .querySelectorAll('nav button')
@@ -133,6 +138,7 @@ function syncDetails(card) {
   $('#command').textContent = data.command;
   $('#note').textContent = [
     data.status,
+    data.provider,
     data.url || (data.port && ':' + data.port),
     data.note,
     data.preview,
@@ -182,7 +188,7 @@ document.addEventListener('click', async (event) => {
       $('#details [data-do=log]').click();
     return;
   }
-  if (action === 'open') return window.open(card.dataset.url, '_blank', 'noopener');
+  if (action === 'open') return window.open(card.dataset.url, '_blank', 'noreferrer');
   button.disabled = true;
   try {
     if (!action || !card) return;

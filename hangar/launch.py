@@ -8,7 +8,9 @@ from pathlib import Path
 
 def main():
     # A login may happen after a git pull. Never run a changed command silently.
-    server = tomllib.loads(Path("hangar.toml").read_text())["server"]
+    server = tomllib.loads(Path("hangar.toml").read_text()).get("server")
+    if not server:
+        sys.exit("Local server removed from hangar.toml. Review this app in Hangar.")
     port = os.environ["PORT"]
     args = [arg.replace("{port}", port) for arg in server["start"]]
     if str(server["port"]) != port or args != sys.argv[1:]:

@@ -8,9 +8,18 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    HttpUrl,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 MANIFEST = "hangar.toml"
+PRODUCTION = "production"
 MAX_PORT = 65535
 HOME = Path.home()
 AGENTS = HOME / "Library/LaunchAgents"
@@ -39,10 +48,37 @@ class App(BaseModel):
     description: str = ""
 
 
+class Production(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    url: HttpUrl
+    provider: str = ""
+
+    @field_validator("url")
+    @classmethod
+    def check_url(cls, url):
+        if url.scheme != "https" or url.username or url.password:
+            raise ValueError("Use an HTTPS address without embedded credentials")
+        return url
+
+
 class Manifest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     app: App
-    server: Server
+    server: Server | None = None
+    production: Production | None = None
+
+    @model_validator(mode="after")
+    def check_instances(self):
+        if not self.server and not self.production:
+            raise ValueError("Specify a local [server], a [production] URL, or both")
+        return self
+
+    def local_server(self):
+        if not self.server:
+            raise ValueError(
+                "Production links appear automatically. Only [server] needs enrollment."
+            )
+        return self.server
 
 
 def parse(text: str) -> Manifest:
@@ -164,13 +200,14 @@ class Catalog:
     def enroll(self, path, text):
         path = path.resolve()
         manifest = parse(text)
+        server = manifest.local_server()
         file = path / MANIFEST
         if file.read_text() != text:
             raise ValueError("The manifest changed. Review it and run enrollment again.")
         project = Project(path, manifest)
         entry = self.entries.setdefault(project.id, {"path": str(path)})
-        entry["approved"] = manifest.server.argv()
-        entry["port"] = manifest.server.port
+        entry["approved"] = server.argv()
+        entry["port"] = server.port
         self.projects[project.id] = project
         self.save()
         return project.id

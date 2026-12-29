@@ -21,16 +21,35 @@ Once installed with `uv tool install --editable .`, `hangar` is available global
 - `hangar start [target]` / `hangar stop [target]` / `hangar restart [target]` — control an app by name, folder, path, or ID (defaults to the current directory).
 - `hangar logs [target]` — print the app's recent launch log.
 - `hangar enroll [directory]` — enroll the manifest in `directory` (defaults to `.`).
-- `hangar open [target]` — open the dashboard, or a running app's URL when `target` is given.
+- `hangar open [target]` — open the dashboard, or the named app. If both instances exist, the local one takes precedence. Use `hangar open --production my-app` for the deployment.
 
 ## Use the grid
 
-- **Library** includes enrolled projects and reachable web servers whose working directories identify them under `~/code`. Use **/** to search by name, folder or port.
+- **Library** includes enrolled projects, detected local web servers and declared production deployments. Use **/** to search by name, folder, port, host, provider or environment.
 - **Click a thumbnail** to open a running app, or start an offline app and navigate there when ready. **Start** keeps the grid open. A grayed-out thumbnail is the last cached screenshot.
 - **Stop** works even if you started the app in a terminal. Hangar unloads its own job or asks the verified server processes to exit gracefully. A separate process manager may restart them. Enroll an app to start it again from the grid.
 - **Start at login** controls the next login. It has no effect on the current process, and Stop leaves the preference unchanged. Avoid enabling two login jobs for the same server.
 - **•••** opens the app details, command, log tail and removal control. Removal forgets enrollment and removes the app's login job. The project and manifest stay in place.
 - **Discover** is a read-only list of possible web projects in `~/code`. A visible tab checks the catalog and local servers every five seconds, more frequently during startup. Hidden tabs pause and catch up when visible. Scanning never executes a project.
+
+## Show a production deployment
+
+Create `hangar.toml` in a project directly under `~/code`. If the project already has a manifest, add just the `[production]` section.
+
+```toml
+[app]
+name = "Field Notes"
+
+[production]
+url = "https://notes.example.com/journal"
+provider = "Render"
+```
+
+The next refresh adds a **Production** card to Library. Use an HTTPS URL you can open in your browser. Keep credentials and tokens out of the URL. The optional provider label can be anything, including `DigitalOcean`. Private deployments still require your usual network access and sign-in.
+
+Hangar reads the declaration on each scan. It only visits the URL when you open it, so the card shows where the app is deployed without reporting uptime. To remove the card, delete the section or delete the manifest if it only described production.
+
+No enrollment is needed. If you also run a local server, Hangar shows it separately with a **Local** label. Add and enroll a `[server]` section to start it from Hangar. Stopping or removing the local instance leaves the deployment link in place.
 
 ## Enroll an app with a coding agent
 
@@ -58,7 +77,7 @@ Choose a distinct fixed port per project. Hangar exports `PORT` and substitutes 
 
 Commands run as your user with the project as working directory. The launch environment includes `~/.local/bin`, Homebrew, `/usr/local/bin` and system tools. Use project-specific executables for virtual environments or version managers. A terminal profile is not loaded. macOS can restrict background access to Documents or Desktop.
 
-Only enroll trusted code. A launch checks the declared arguments and port against approval, but the scripts those commands run can change. The dashboard binds to loopback. App links go to their own local addresses. Chrome previews use a temporary profile and a mock keychain to avoid macOS prompts. Authenticated apps may show their sign-in page. Hangar caches each screenshot locally and updates it when it sees a new server process. A browser is optional for capture and missing images use initials.
+Only enroll trusted code. A launch checks the declared arguments and port against approval, but the scripts those commands run can change. The dashboard binds to loopback. Chrome previews of local apps use a temporary profile and a mock keychain to avoid macOS prompts. Authenticated apps may show their sign-in page. Hangar caches each screenshot locally and updates it when it sees a new server process. A browser is optional for capture and missing images use initials.
 
 ## How it works
 
@@ -93,5 +112,5 @@ uv run ruff format --check
 The [End-to-end workflow](../.github/workflows/e2e.yml) runs on a fresh
 GitHub-hosted Mac after a push to `main` or from **Actions → End-to-end →
 Run workflow**. Local pytest runs skip both scenarios. The browser tests
-use temporary projects to launch and stop an enrolled app and to stop a
-server started outside Hangar.
+use temporary projects to launch and stop an enrolled app, stop a server
+started outside Hangar and open a separate production link.

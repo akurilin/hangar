@@ -14,6 +14,8 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from hangar.catalog import App, Manifest, Production, Project
+from hangar.library import production_card
 from hangar.previews import CHROME, TIMEOUT
 from hangar.probe import LOOPBACK
 from hangar.web import STATIC, TEMPLATES
@@ -23,6 +25,7 @@ SCREENSHOT = HERE.parent / "docs" / "hangar.png"
 # Three columns, two complete rows and a little space below the controls.
 VIEWPORT = "1160,948"
 DEMO_PORT = 7475
+DEPLOYED = "Cookbook"
 
 # Serve the production UI without instantiating a Catalog or touching local jobs.
 app = FastAPI()
@@ -30,7 +33,6 @@ app.mount("/static", StaticFiles(directory=STATIC))
 projects = {
     "Almanac": 5173,
     "Beatlab": 3000,
-    "Cookbook": 8000,
     "Daylight": 4321,
     "Field Notes": 8080,
     "Orbit": 4000,
@@ -38,7 +40,7 @@ projects = {
     "Reading List": None,
     "Trail Maps": None,
 }
-running = {"Almanac", "Beatlab", "Cookbook", "Daylight"}
+running = {"Almanac", "Beatlab", "Daylight"}
 login = {"Almanac", "Daylight"}
 
 
@@ -75,14 +77,20 @@ def card(name, port):
 @app.get("/api/grid")
 def dashboard(request: Request):
     template = "index.html" if request.url.path == "/" else "cards.html"
-    names = sorted(projects, key=lambda name: (name not in running, name))
-    cards = [card(name, projects[name]) for name in names]
+    cards = [card(name, port) for name, port in projects.items()]
+    # Open the sample image instead of sending demo visitors to an external host.
+    deployment = Production(url="https://cookbook.example.com", provider="Render")
+    project = Project(
+        Path("~/code/cookbook"), Manifest(app=App(name=DEPLOYED), production=deployment)
+    )
+    cards.append(production_card(project) | {"url": f"/images/{slug(DEPLOYED)}.png"})
+    cards.sort(key=lambda c: (not c["url"], c["name"]))
     return TEMPLATES.TemplateResponse(request=request, name=template, context={"cards": cards})
 
 
 @app.get("/images/{key}.png")
 def preview(key: str):
-    if key not in names_by_key or not projects[names_by_key[key]]:
+    if key != slug(DEPLOYED) and not projects.get(names_by_key.get(key)):
         raise HTTPException(HTTPStatus.NOT_FOUND)
     return FileResponse(HERE / "previews" / f"{key}.webp")
 

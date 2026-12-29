@@ -1,4 +1,4 @@
-"""Join enrolled projects, macOS jobs and actual HTTP listeners into one view."""
+"""Join local servers and declared production links into one library."""
 
 import html
 import os
@@ -11,7 +11,7 @@ from threading import RLock
 import psutil
 
 from .agents import APP_PREFIX, STOP_WAIT, Agent, jobs, unload
-from .catalog import Project, identifier
+from .catalog import PRODUCTION, Project, identifier
 from .previews import Previews
 from .probe import listeners, probe, url
 
@@ -25,7 +25,35 @@ def approved(project, entry):
     if not project.manifest or not entry:
         return False
     server = project.manifest.server
-    return server.argv() == entry["approved"] and server.port == entry["port"]
+    return bool(server and server.argv() == entry["approved"] and server.port == entry["port"])
+
+
+def production_card(project):
+    # Discovery reads unreviewed projects. Only visit a deployment when the user opens it.
+    deployment = project.manifest.production
+    return {
+        "id": f"{project.id}-{PRODUCTION}",
+        "environment": PRODUCTION,
+        "name": project.name,
+        "path": str(project.path),
+        "status": "Production",
+        "provider": deployment.provider,
+        "host": deployment.url.host,
+        "url": str(deployment.url),
+        "library": True,
+        "port": None,
+        "managed": False,
+        "owned": False,
+        "stop_target": "",
+        "login": False,
+        "protected": False,
+        "trusted": False,
+        "can_start": False,
+        "image": None,
+        "preview_error": "",
+        "command": "",
+        "note": "Open this deployment in your browser. Hangar does not check its availability.",
+    }
 
 
 def listener_target(port, owners):
@@ -92,12 +120,16 @@ class Library:
                     project = Project.read(path)
                     projects[project.id] = project
             with ThreadPoolExecutor(max_workers=PROBE_WORKERS) as pool:
-                cards = list(
-                    pool.map(lambda p: self.card(p, services, ports, candidates), projects.values())
+                local = pool.map(
+                    lambda p: self.local_card(p, services, ports, candidates), projects.values()
                 )
-            return sorted([c for c in cards if c], key=lambda c: (not c["url"], c["name"].lower()))
+                cards = [card for card in local if card]
+            for project in projects.values():
+                if project.manifest and project.manifest.production:
+                    cards.append(production_card(project))
+            return sorted(cards, key=lambda c: (not c["url"], c["name"].lower()))
 
-    def card(self, project, services, ports, candidates):
+    def local_card(self, project, services, ports, candidates):
         key = project.id
         entry = self.catalog.entries.get(key)
         agent = Agent(self.catalog, project)
@@ -141,18 +173,12 @@ class Library:
                     status, note = "Failed", f"Process exited with status {job[1]}. Check the log."
                 elif key in self.started and time.monotonic() - self.started[key] < JOB_LOAD_GRACE:
                     status = "Starting"
-        if (
-            not entry
-            and not project.manifest
-            and not project.suggestion
-            and not project.error
-            and not link
-        ):
+        if not entry and not server and not project.suggestion and not project.error and not link:
             return None
         if project.error:
             note = project.error
-        elif entry and not project.manifest:
-            note = "Missing hangar.toml"
+        elif entry and not server:
+            note = "Missing [server] in hangar.toml" if project.manifest else "Missing hangar.toml"
         elif entry and not trusted:
             note = "Launch settings changed. Ask your agent to review and re-enroll this app."
         if not link and not pid and (project.error or (entry and not trusted)):
@@ -164,7 +190,11 @@ class Library:
         image = self.previews.file(key)
         return {
             "id": key,
-            "name": external_title(title, project.name) if target and not server else project.name,
+            "environment": "local",
+            "has_production": bool(project.manifest and project.manifest.production),
+            "name": external_title(title, project.name)
+            if target and not project.manifest
+            else project.name,
             "path": str(project.path),
             "port": port,
             "status": status,
@@ -196,6 +226,7 @@ class Library:
             project = Project.read(path)
             if project.error or not project.manifest:
                 raise ValueError(project.error or "Create hangar.toml in the project first.")
+            project.manifest.local_server()
             if approved(project, self.catalog.entries.get(project.id)):
                 return project.id
             current = Agent(self.catalog, project)
